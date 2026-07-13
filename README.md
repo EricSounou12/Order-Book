@@ -61,6 +61,7 @@ Fill in:
 | `AUTH_SECRET` | Session signing secret — `openssl rand -base64 32` |
 | `API_KEY_ENCRYPTION_SECRET` | 32-byte base64 key used to encrypt stored provider API keys at rest — `openssl rand -base64 32` |
 | `OLLAMA_BASE_URL` | Defaults to `http://127.0.0.1:11434`; only needed if Ollama runs elsewhere |
+| `BLOB_READ_WRITE_TOKEN` | Optional. Enables [Vercel Blob](https://vercel.com/docs/storage/vercel-blob) for uploaded documents — required in production on Vercel, since its serverless filesystem is ephemeral. Omit locally to store uploads on disk. |
 
 ### 3. Set up the database
 
@@ -111,6 +112,11 @@ abstraction, RAG pipeline, and data model fit together.
 - Every workspace/document/conversation query is scoped to the
   authenticated user's ownership at the database level, not just hidden in
   the UI.
+- Uploaded files are stored on Vercel Blob in production (local disk isn't
+  persistent on serverless) under unguessable, randomized URLs — see
+  `src/lib/rag/storage.ts`. Note this is access-through-obscurity, not a
+  real ACL: anyone with the exact URL can read the file. Fine for study
+  material; revisit if this ever needs to hold anything sensitive.
 
 ## Roadmap
 

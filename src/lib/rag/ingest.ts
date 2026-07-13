@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import { extractText } from "@/lib/rag/extract";
 import { chunkText } from "@/lib/rag/chunk";
 import { insertDocumentChunk } from "@/lib/rag/store";
+import { readStoredFile } from "@/lib/rag/storage";
 import { resolveEmbeddingModel } from "@/lib/ai/get-model";
 import { getProvider } from "@/lib/ai/registry";
 import { APICallError, RetryError, embedMany } from "ai";
@@ -120,9 +121,4 @@ export async function ingestDocument(documentId: string): Promise<void> {
       },
     });
   }
-}
-
-async function readStoredFile(storagePath: string): Promise<Buffer> {
-  const { readFile } = await import("node:fs/promises");
-  return readFile(storagePath);
 }
