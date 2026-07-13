@@ -23,6 +23,14 @@ export function InlineCreateForm({
     <form
       ref={formRef}
       action={(formData) => {
+        // `required` doesn't catch whitespace-only input — trim here and skip
+        // the server round trip entirely when nothing real was typed.
+        const name = String(formData.get("name") ?? "").trim();
+        if (!name) {
+          formRef.current?.reset();
+          return;
+        }
+        formData.set("name", name);
         startTransition(async () => {
           try {
             await action(formData);

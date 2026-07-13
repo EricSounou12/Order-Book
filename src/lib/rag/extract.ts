@@ -101,26 +101,31 @@ async function extractImage(buffer: Buffer): Promise<string> {
 
   let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
   try {
-    const text = await withTimeout(async () => {
-      worker = await createWorker("eng");
-      const {
-        data: { text },
-      } = await worker.recognize(buffer);
-      return text;
-    }, OCR_TIMEOUT_MS);
+    const text = await withTimeout(
+      async () => {
+        worker = await createWorker("eng");
+        const {
+          data: { text },
+        } = await worker.recognize(buffer);
+        return text;
+      },
+      OCR_TIMEOUT_MS,
+      `Text extraction (OCR) timed out after ${Math.round(OCR_TIMEOUT_MS / 1000)}s — retry, or add the content as pasted text instead.`,
+    );
     return text;
   } finally {
     await worker?.terminate().catch(() => {});
   }
 }
 
-async function withTimeout<T>(fn: () => Promise<T>, ms: number): Promise<T> {
+async function withTimeout<T>(
+  fn: () => Promise<T>,
+  ms: number,
+  message = `Timed out after ${Math.round(ms / 1000)}s`,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`Timed out after ${Math.round(ms / 1000)}s`)),
-      ms,
-    );
+    timer = setTimeout(() => reject(new Error(message)), ms);
   });
   try {
     return await Promise.race([fn(), timeout]);

@@ -11,7 +11,12 @@ import type { NextConfig } from "next";
 // image/fetch-based exfiltration channel.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  // React's development runtime needs eval() for debugging features; without
+  // it every page logs a console error and lights up the dev-tools overlay.
+  // Production builds never use eval, so the allowance stays dev-only.
+  `script-src 'self' 'unsafe-inline'${
+    process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""
+  }`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self' data:",

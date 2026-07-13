@@ -39,9 +39,16 @@ const EXTENSION_SOURCE_TYPE: Record<string, DocumentSourceType> = {
   sql: "CODE",
 };
 
-function inferSourceType(fileName: string): DocumentSourceType {
+function inferSourceType(fileName: string, mimeType: string): DocumentSourceType {
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
-  return EXTENSION_SOURCE_TYPE[ext] ?? "TEXT";
+  const byExtension = EXTENSION_SOURCE_TYPE[ext];
+  if (byExtension) return byExtension;
+  // Camera captures and some mobile pickers hand over files with no (or an
+  // unmapped) extension — fall back to the MIME type before assuming plain
+  // text, so a photo never gets its raw bytes indexed as UTF-8.
+  if (mimeType.startsWith("image/")) return "IMAGE";
+  if (mimeType === "application/pdf") return "PDF";
+  return "TEXT";
 }
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -81,7 +88,7 @@ export async function POST(request: Request) {
     if (file.size > MAX_FILE_BYTES) {
       return NextResponse.json({ error: "File too large (25MB max)" }, { status: 413 });
     }
-    sourceType = inferSourceType(file.name);
+    sourceType = inferSourceType(file.name, file.type || "");
     title = providedTitle || file.name;
     mimeType = file.type || null;
     byteSize = file.size;

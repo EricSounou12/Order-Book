@@ -34,14 +34,27 @@ export default function SignUpPage() {
         <form action={formAction} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" required autoComplete="name" />
+            <Input
+              id="name"
+              name="name"
+              required
+              autoComplete="name"
+              defaultValue={state.values?.name}
+            />
             {state.fieldErrors?.name && (
               <p className="text-destructive text-xs">{state.fieldErrors.name[0]}</p>
             )}
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" required autoComplete="email" />
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              defaultValue={state.values?.email}
+            />
             {state.fieldErrors?.email && (
               <p className="text-destructive text-xs">{state.fieldErrors.email[0]}</p>
             )}

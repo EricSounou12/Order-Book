@@ -79,7 +79,14 @@ export function ApiKeysSection({ apiKeys }: { apiKeys: ApiKeySummary[] }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="apiKey">API key</Label>
-            <Input id="apiKey" name="apiKey" type="password" placeholder="sk-..." required />
+            <Input
+              id="apiKey"
+              name="apiKey"
+              type="password"
+              placeholder="sk-..."
+              required
+              minLength={8}
+            />
           </div>
           <Button type="submit" disabled={pending}>
             {pending ? <Loader2 className="animate-spin" /> : <Plus />}
