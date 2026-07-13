@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Link2, Loader2, Type, Upload } from "lucide-react";
+import { Camera, Link2, Loader2, Type, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ export function DocumentUpload({ topicId }: { topicId: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
   async function submit(formData: FormData) {
@@ -48,6 +49,9 @@ export function DocumentUpload({ topicId }: { topicId: string }) {
       <TabsList>
         <TabsTrigger value="file">
           <Upload className="size-3.5" /> File
+        </TabsTrigger>
+        <TabsTrigger value="camera">
+          <Camera className="size-3.5" /> Camera
         </TabsTrigger>
         <TabsTrigger value="url">
           <Link2 className="size-3.5" /> URL
@@ -87,6 +91,31 @@ export function DocumentUpload({ topicId }: { topicId: string }) {
             ref={fileInputRef}
             type="file"
             multiple
+            className="hidden"
+            onChange={(e) => handleFiles(e.target.files)}
+          />
+        </div>
+      </TabsContent>
+
+      <TabsContent value="camera" className="mt-3">
+        <div
+          onClick={() => cameraInputRef.current?.click()}
+          className="border-border flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 text-center transition-colors hover:border-primary hover:bg-primary/5"
+        >
+          {pending ? (
+            <Loader2 className="text-muted-foreground size-6 animate-spin" />
+          ) : (
+            <Camera className="text-muted-foreground size-6" />
+          )}
+          <p className="text-sm font-medium">Take a photo of handwritten or printed text</p>
+          <p className="text-muted-foreground text-xs">
+            Notes, textbook pages, whiteboards — text is extracted automatically (OCR)
+          </p>
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
             className="hidden"
             onChange={(e) => handleFiles(e.target.files)}
           />

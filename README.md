@@ -11,9 +11,10 @@ everything else builds on:
 
 - **Auth** — email/password accounts (Auth.js / NextAuth v5, credentials provider)
 - **Smart workspace** — Semester → Course → Notebook → Topic hierarchy
-- **Document ingestion + RAG** — upload PDFs, DOCX, PPTX, images (OCR), code,
-  text, markdown, CSV, or a URL; text is extracted, chunked, embedded, and
-  stored in Postgres/pgvector for grounded retrieval with citations
+- **Document ingestion + RAG** — upload PDFs, DOCX, PPTX, images (OCR,
+  including a camera-capture option for photos of handwritten/printed text),
+  code, text, markdown, CSV, or a URL; text is extracted, chunked, embedded,
+  and stored in Postgres/pgvector for grounded retrieval with citations
 - **Multi-provider AI layer** — OpenAI, Anthropic, Google Gemini, OpenRouter,
   Groq, DeepSeek, Together AI, and local Ollama models behind one interface,
   with per-task model routing (e.g. a cheap model for flashcards, Claude for
@@ -92,6 +93,24 @@ npm run test     # Vitest unit tests
 
 See [docs/architecture.md](docs/architecture.md) for how the AI provider
 abstraction, RAG pipeline, and data model fit together.
+
+## Security
+
+- Provider API keys are encrypted at rest (AES-256-GCM) and only decrypted
+  in-memory for the duration of a single call — see `src/lib/crypto/secrets.ts`.
+- Password hashing via bcrypt; sessions via signed JWTs (Auth.js).
+- URL-based document ingestion validates scheme and resolves/blocks
+  loopback, private (RFC1918), and link-local addresses — including on every
+  redirect hop — to prevent SSRF against internal infrastructure or cloud
+  metadata endpoints. See `src/lib/rag/url-safety.ts`.
+- A restrictive `Content-Security-Policy` (`next.config.ts`) limits
+  `img-src`/`connect-src` to same-origin, closing the standard
+  markdown-image data-exfiltration channel some LLM chat UIs are vulnerable
+  to if a reply were ever prompt-injected into emitting an attacker-hosted
+  image URL.
+- Every workspace/document/conversation query is scoped to the
+  authenticated user's ownership at the database level, not just hidden in
+  the UI.
 
 ## Roadmap
 

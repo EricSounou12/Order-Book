@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Document } from "@prisma/client";
 import { AlertCircle, FileText, Loader2, RotateCw } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,21 +55,42 @@ export function DocumentList({ documents }: { documents: Document[] }) {
             )}
           </div>
           <StatusBadge status={doc.status} />
-          {doc.status === "FAILED" && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-6"
-              aria-label="Retry"
-              onClick={() => retryIngestionAction(doc.id)}
-            >
-              <RotateCw className="size-3.5" />
-            </Button>
-          )}
+          {doc.status === "FAILED" && <RetryButton documentId={doc.id} />}
           <DeleteIconButton action={deleteDocumentAction} id={doc.id} label={doc.title} />
         </div>
       ))}
     </div>
+  );
+}
+
+function RetryButton({ documentId }: { documentId: string }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-6"
+      aria-label="Retry"
+      disabled={pending}
+      onClick={() =>
+        startTransition(async () => {
+          try {
+            await retryIngestionAction(documentId);
+            router.refresh();
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Failed to retry");
+          }
+        })
+      }
+    >
+      {pending ? (
+        <Loader2 className="size-3.5 animate-spin" />
+      ) : (
+        <RotateCw className="size-3.5" />
+      )}
+    </Button>
   );
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { Suspense, useActionState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
 import { signInAction, type FormState } from "@/lib/auth/actions";
@@ -19,7 +20,18 @@ import {
 const initialState: FormState = {};
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const [state, formAction, pending] = useActionState(signInAction, initialState);
+  // Set by middleware when a protected page bounced the user here; sign-in
+  // returns them to where they were headed instead of always /app.
+  const callbackUrl = useSearchParams().get("callbackUrl") ?? "";
 
   return (
     <Card>
@@ -29,6 +41,7 @@ export default function LoginPage() {
       </CardHeader>
       <CardContent>
         <form action={formAction} className="flex flex-col gap-4">
+          <input type="hidden" name="redirectTo" value={callbackUrl} />
           <div className="flex flex-col gap-2">
             <Label htmlFor="email">Email</Label>
             <Input id="email" name="email" type="email" required autoComplete="email" />

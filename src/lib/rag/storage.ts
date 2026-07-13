@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -23,4 +23,9 @@ export async function saveUploadedFile(
   await writeFile(filePath, buffer);
 
   return filePath;
+}
+
+/** Removes a stored upload; missing files are ignored (already cleaned up). */
+export async function deleteStoredFile(storagePath: string): Promise<void> {
+  await rm(storagePath, { force: true });
 }

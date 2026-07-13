@@ -1,4 +1,10 @@
-import { APICallError, convertToModelMessages, streamText, type UIMessage } from "ai";
+import {
+  APICallError,
+  RetryError,
+  convertToModelMessages,
+  streamText,
+  type UIMessage,
+} from "ai";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/lib/auth/auth";
@@ -11,6 +17,10 @@ import { getUserMemory, getWeakTopics, touchStudyStreak } from "@/lib/tutor/memo
 import { appendMessage, maybeTitleConversation } from "@/lib/tutor/conversations";
 
 function friendlyErrorMessage(error: unknown, providerLabel: string): string {
+  // embed/generate calls are retried internally; the interesting error is the last one.
+  if (RetryError.isInstance(error)) {
+    error = error.lastError;
+  }
   if (APICallError.isInstance(error)) {
     if (error.statusCode === 401 || error.statusCode === 403) {
       return `${providerLabel} rejected the request — check that your API key in Settings is valid.`;
@@ -63,17 +73,43 @@ export async function POST(request: Request) {
   const query = lastUserText(messages);
 
   if (query) {
-    await appendMessage({ conversationId, role: "USER", content: query });
-    await maybeTitleConversation(conversationId, query);
-    await touchStudyStreak(userId);
+    // Retrying a failed generation re-sends the same user message — don't
+    // persist it twice.
+    const lastPersisted = await prisma.message.findFirst({
+      where: { conversationId },
+      orderBy: { createdAt: "desc" },
+      select: { role: true, content: true },
+    });
+    const isRetryOfLastMessage =
+      lastPersisted?.role === "USER" && lastPersisted.content === query;
+
+    if (!isRetryOfLastMessage) {
+      await appendMessage({ conversationId, role: "USER", content: query });
+      await maybeTitleConversation(conversationId, query);
+      await touchStudyStreak(userId);
+    }
   }
 
   const providerLabel = getProvider(conversation.provider).label;
 
   let setup;
   try {
+    // Only run retrieval when there's actually indexed material to search —
+    // otherwise a chat-only provider setup (e.g. an Anthropic key with no
+    // reachable embedding provider) would fail on the embedding call even
+    // though the conversation itself needs no retrieval.
+    const hasIndexedMaterial =
+      !!query &&
+      (await prisma.document.count({
+        where: {
+          userId,
+          status: "READY",
+          ...(conversation.topicId ? { topicId: conversation.topicId } : {}),
+        },
+      })) > 0;
+
     const [context, memory, weakTopics] = await Promise.all([
-      query
+      hasIndexedMaterial
         ? retrieveContext({ userId, query, topicId: conversation.topicId ?? undefined })
         : Promise.resolve({ chunks: [], citationsBlock: "" }),
       getUserMemory(userId),
@@ -108,6 +144,10 @@ export async function POST(request: Request) {
 
   return result.toUIMessageStreamResponse({
     originalMessages: messages,
+    // Without this, streaming errors reach the client as an opaque
+    // "An error occurred" — surface the same friendly message the setup
+    // failure path uses.
+    onError: (error) => friendlyErrorMessage(error, providerLabel),
     messageMetadata: () =>
       context.chunks.length > 0
         ? {
@@ -122,10 +162,16 @@ export async function POST(request: Request) {
       const assistantMessage = [...finalMessages].reverse().find((m) => m.role === "assistant");
       if (!assistantMessage) return;
 
+      // A failed generation still finishes with an assistant message that
+      // has no text (just an error part) — don't persist empty turns, or
+      // retries would see them as real history.
+      const content = uiMessageText(assistantMessage);
+      if (!content.trim()) return;
+
       await appendMessage({
         conversationId,
         role: "ASSISTANT",
-        content: uiMessageText(assistantMessage),
+        content,
         citations:
           context.chunks.length > 0
             ? context.chunks.map((c, i) => ({

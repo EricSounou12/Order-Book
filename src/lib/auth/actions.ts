@@ -59,6 +59,21 @@ export async function signUpAction(
   return {};
 }
 
+/**
+ * Middleware-set callbackUrl values are absolute; reduce anything we get to a
+ * same-app path (never a foreign origin or protocol-relative URL).
+ */
+function safeRedirectTarget(raw: FormDataEntryValue | null): string {
+  if (typeof raw !== "string" || raw.length === 0) return "/app";
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  try {
+    const url = new URL(raw);
+    return url.pathname + url.search;
+  } catch {
+    return "/app";
+  }
+}
+
 export async function signInAction(
   _prevState: FormState,
   formData: FormData,
@@ -67,7 +82,7 @@ export async function signInAction(
     await signIn("credentials", {
       email: formData.get("email"),
       password: formData.get("password"),
-      redirectTo: "/app",
+      redirectTo: safeRedirectTarget(formData.get("redirectTo")),
     });
     return {};
   } catch (error) {

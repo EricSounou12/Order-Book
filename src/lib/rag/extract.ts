@@ -1,5 +1,7 @@
 import type { DocumentSourceType } from "@prisma/client";
 
+import { safeFetch } from "@/lib/rag/url-safety";
+
 export type ExtractInput = {
   sourceType: DocumentSourceType;
   buffer?: Buffer;
@@ -84,21 +86,51 @@ async function extractPptx(buffer: Buffer): Promise<string> {
   return slideTexts.join("\n\n");
 }
 
+const OCR_TIMEOUT_MS = 60000;
+
+/**
+ * tesseract.js's worker thread doesn't always reject its promise cleanly on
+ * internal failure (e.g. a network error fetching language data) — left
+ * unbounded, that leaves the document stuck in "Extracting" forever. Race
+ * against a timeout so this always resolves one way or the other; the
+ * process-level crash risk from an uncaught worker error is separately
+ * handled in src/instrumentation.ts.
+ */
 async function extractImage(buffer: Buffer): Promise<string> {
   const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker("eng");
+
+  let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
   try {
-    const {
-      data: { text },
-    } = await worker.recognize(buffer);
+    const text = await withTimeout(async () => {
+      worker = await createWorker("eng");
+      const {
+        data: { text },
+      } = await worker.recognize(buffer);
+      return text;
+    }, OCR_TIMEOUT_MS);
     return text;
   } finally {
-    await worker.terminate();
+    await worker?.terminate().catch(() => {});
+  }
+}
+
+async function withTimeout<T>(fn: () => Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Timed out after ${Math.round(ms / 1000)}s`)),
+      ms,
+    );
+  });
+  try {
+    return await Promise.race([fn(), timeout]);
+  } finally {
+    clearTimeout(timer!);
   }
 }
 
 async function extractUrl(url: string): Promise<string> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const res = await safeFetch(url);
   if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
   const html = await res.text();
   return stripHtml(html);

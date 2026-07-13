@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { startConversationAction } from "@/lib/tutor/actions";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { WorkspaceTree } from "@/lib/workspace/queries";
@@ -99,14 +100,19 @@ export function SidebarContent({
                             </summary>
                             <div className="ml-3 flex flex-col gap-0.5 border-l pl-2">
                               {notebook.topics.map((topic) => (
-                                <Link
+                                <form
                                   key={topic.id}
-                                  href={`/app?topicId=${topic.id}`}
-                                  onClick={onNavigate}
-                                  className="hover:bg-sidebar-accent text-sidebar-foreground/70 rounded-md px-2 py-1 text-xs"
+                                  action={startConversationAction.bind(null, topic.id)}
+                                  className="flex"
                                 >
-                                  {topic.name}
-                                </Link>
+                                  <button
+                                    type="submit"
+                                    onClick={onNavigate}
+                                    className="hover:bg-sidebar-accent text-sidebar-foreground/70 w-full cursor-pointer rounded-md px-2 py-1 text-left text-xs"
+                                  >
+                                    {topic.name}
+                                  </button>
+                                </form>
                               ))}
                             </div>
                           </details>

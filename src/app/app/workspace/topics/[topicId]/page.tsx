@@ -4,6 +4,7 @@ import { ArrowLeft, MessagesSquare } from "lucide-react";
 
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
+import { startConversationAction } from "@/lib/tutor/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DocumentUpload } from "@/components/workspace/document-upload";
@@ -44,11 +45,14 @@ export default async function TopicPage({
             </p>
             <h1 className="text-2xl font-semibold">{topic.name}</h1>
           </div>
-          <Button asChild className="self-start sm:self-auto">
-            <Link href={`/app?topicId=${topic.id}`}>
+          <form
+            action={startConversationAction.bind(null, topic.id)}
+            className="self-start sm:self-auto"
+          >
+            <Button type="submit">
               <MessagesSquare /> Study this topic
-            </Link>
-          </Button>
+            </Button>
+          </form>
         </div>
       </div>
 

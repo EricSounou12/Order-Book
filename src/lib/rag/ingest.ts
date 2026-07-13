@@ -3,9 +3,37 @@ import { extractText } from "@/lib/rag/extract";
 import { chunkText } from "@/lib/rag/chunk";
 import { insertDocumentChunk } from "@/lib/rag/store";
 import { resolveEmbeddingModel } from "@/lib/ai/get-model";
-import { embedMany } from "ai";
+import { getProvider } from "@/lib/ai/registry";
+import { APICallError, RetryError, embedMany } from "ai";
+import type { AiProvider } from "@prisma/client";
 
 const EMBED_BATCH_SIZE = 32;
+
+/**
+ * Turns raw embedding-call failures into a message the student can act on.
+ * `provider` is only known once resolveEmbeddingModel has run.
+ */
+function friendlyIngestionError(error: unknown, provider?: AiProvider): string {
+  if (RetryError.isInstance(error)) {
+    error = error.lastError;
+  }
+
+  if (APICallError.isInstance(error)) {
+    const label = provider ? getProvider(provider).label : "The embedding provider";
+    if (error.statusCode === 401 || error.statusCode === 403) {
+      return `${label} rejected the embedding request — check that your API key in Settings is valid, then retry.`;
+    }
+    if (error.statusCode === 429) {
+      return `${label} rate-limited the embedding request. Wait a moment and retry.`;
+    }
+    if (provider === "OLLAMA") {
+      return "Couldn't reach Ollama to generate embeddings. Start Ollama (or add an API key for an embedding-capable provider in Settings), then retry.";
+    }
+    return `${label} couldn't be reached (${error.statusCode ?? "network error"}). Check your connection or provider settings, then retry.`;
+  }
+
+  return error instanceof Error ? error.message : "Ingestion failed";
+}
 
 /**
  * Runs the full extract -> chunk -> embed -> store pipeline for a document,
@@ -17,6 +45,8 @@ export async function ingestDocument(documentId: string): Promise<void> {
   const document = await prisma.document.findUniqueOrThrow({
     where: { id: documentId },
   });
+
+  let embeddingProvider: AiProvider | undefined;
 
   try {
     await prisma.document.update({
@@ -52,7 +82,8 @@ export async function ingestDocument(documentId: string): Promise<void> {
       data: { status: "EMBEDDING" },
     });
 
-    const { embeddingModel } = await resolveEmbeddingModel(document.userId);
+    const { embeddingModel, provider } = await resolveEmbeddingModel(document.userId);
+    embeddingProvider = provider;
 
     for (let i = 0; i < chunks.length; i += EMBED_BATCH_SIZE) {
       const batch = chunks.slice(i, i + EMBED_BATCH_SIZE);
@@ -80,11 +111,12 @@ export async function ingestDocument(documentId: string): Promise<void> {
       data: { status: "READY" },
     });
   } catch (error) {
+    console.error(`Ingestion failed for document ${documentId}:`, error);
     await prisma.document.update({
       where: { id: documentId },
       data: {
         status: "FAILED",
-        errorMessage: error instanceof Error ? error.message : "Ingestion failed",
+        errorMessage: friendlyIngestionError(error, embeddingProvider),
       },
     });
   }

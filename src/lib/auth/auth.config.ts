@@ -6,6 +6,10 @@ import type { NextAuthConfig } from "next-auth";
  * needs (pages, authorized callback) live here.
  */
 export const authConfig = {
+  // Self-hosted deployment: the Host header comes from our own server /
+  // reverse proxy. Without this, Auth.js rejects every request outside of
+  // Vercel with UntrustedHost and sign-in is entirely broken in production.
+  trustHost: true,
   pages: {
     signIn: "/login",
   },

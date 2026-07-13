@@ -1,24 +1,16 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { MessagesSquare, Plus } from "lucide-react";
 
 import { auth } from "@/lib/auth/auth";
 import { listConversations } from "@/lib/tutor/conversations";
+import { startConversationAction } from "@/lib/tutor/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
-export default async function AppHomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ topicId?: string }>;
-}) {
-  const { topicId } = await searchParams;
-  if (topicId) {
-    redirect(`/app/chat/new?topicId=${topicId}`);
-  }
-
+export default async function AppHomePage() {
   const session = await auth();
   const conversations = await listConversations(session!.user.id);
+  const startGeneralConversation = startConversationAction.bind(null, null);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
@@ -29,11 +21,11 @@ export default async function AppHomePage({
             Pick up a conversation or start a new one.
           </p>
         </div>
-        <Button asChild className="self-start sm:self-auto">
-          <Link href="/app/chat/new">
+        <form action={startGeneralConversation} className="self-start sm:self-auto">
+          <Button type="submit">
             <Plus /> New chat
-          </Link>
-        </Button>
+          </Button>
+        </form>
       </div>
 
       {conversations.length === 0 ? (
@@ -46,11 +38,11 @@ export default async function AppHomePage({
               No conversations yet. Start one and Athena will teach you
               through whatever you&apos;re working on.
             </p>
-            <Button asChild>
-              <Link href="/app/chat/new">
+            <form action={startGeneralConversation}>
+              <Button type="submit">
                 <Plus /> Start studying
-              </Link>
-            </Button>
+              </Button>
+            </form>
           </CardContent>
         </Card>
       ) : (
